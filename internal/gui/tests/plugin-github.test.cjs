@@ -35,8 +35,12 @@ const LISTINGS = [
 const README = { "opencode-claude-auth": "# opencode-claude-auth\n\nUses your existing Claude Code credentials.", "github:keli-wen/agy-staff": "# agy-staff\n\nHire agy as a staffer." };
 
 function server(lang, asked) {
-  // installed before: the quota plugin, by its repository's page URL
-  const installed = [{ spec: "https://github.com/slkiser/opencode-quota", package: "@slkiser/opencode-quota", providers: [], version: "5.0.2", moved: [] }];
+  // installed before: the quota plugin, by its repository's page URL, and an
+  // unlisted npm plugin whose metadata comes from /api/plugins/npm alone
+  const installed = [
+    { spec: "https://github.com/slkiser/opencode-quota", package: "@slkiser/opencode-quota", providers: [], version: "5.0.2", moved: [] },
+    { spec: "unlisted-npm-plugin@latest", package: "unlisted-npm-plugin", providers: [], version: "0.3.0", moved: [] },
+  ];
   const state = () => ({ bun: true, bunVersion: "1.4.2", plugins: installed, picker: false, movable: [] });
   return async (route) => {
     const url = new URL(route.request().url());
@@ -50,7 +54,12 @@ function server(lang, asked) {
     if (url.pathname === "/api/gateway/trace") return json({ routes: [] });
     if (url.pathname === "/api/plugins") return json(state());
     if (url.pathname === "/api/plugins/listings") return json({ listings: LISTINGS.map((l) => ({ ...l, npm: undefined })) });
-    if (url.pathname === "/api/plugins/npm") return json({ npm: { "@rama_nigg/open-cursor": LISTINGS[0].npm } });
+    if (url.pathname === "/api/plugins/npm") return json({
+      npm: {
+        "@rama_nigg/open-cursor": LISTINGS[0].npm,
+        "unlisted-npm-plugin": { version: "0.3.0", publisher: "alice", license: "MIT", repository: "https://github.com/alice/unlisted-npm-plugin", homepage: "https://unlisted.example.com/", weekly: 42 },
+      },
+    });
     if (url.pathname === "/api/plugins/github") { asked.push(["github"]); return json({ repos: REPOS, topic: "magpie-plugin" }); }
     if (url.pathname === "/api/plugins/search") return json({ hits: [] });
     if (url.pathname === "/api/plugins/updates") return json({ waiting: [], updated: [] });
@@ -76,11 +85,11 @@ function server(lang, asked) {
 }
 
 const L = {
-  en: { section: "Unofficial, on GitHub", chip: "Unofficial", install: "Install", installed: "Installed", updated: "Updated", warn: /Unofficial: griffinmartin tagged it magpie-plugin on GitHub/, fromNPM: /installed from npm/, fromGit: /installed from the repository as it stands/ },
-  zh: { section: "非官方插件 · GitHub", chip: "非官方", install: "安装", installed: "已安装", updated: "更新于", warn: /非官方插件：griffinmartin 在 GitHub 上给它打了 magpie-plugin 标签/, fromNPM: /从这个仓库发布到 npm/, fromGit: /仓库当前的代码/ },
-  "zh-TW": { section: "非官方外掛 · GitHub", chip: "非官方", install: "安裝", installed: "已安裝", updated: "更新於", warn: /非官方外掛：griffinmartin 在 GitHub 上給它打了 magpie-plugin 標籤/, fromNPM: /從這個倉庫釋出到 npm/, fromGit: /倉庫目前的程式碼/ },
-  ja: { section: "非公式 · GitHub", chip: "非公式", install: "インストール", installed: "インストール済み", updated: "更新日", warn: /非公式：griffinmartin が GitHub で magpie-plugin タグを付けた/, fromNPM: /npm に公開したもの/, fromGit: /リポジトリの現在のコード/ },
-  de: { section: "Inoffiziell, auf GitHub", chip: "Inoffiziell", install: "Installieren", installed: "Installiert", updated: "Aktualisiert", warn: /Inoffiziell: griffinmartin hat es auf GitHub mit magpie-plugin getaggt/, fromNPM: /auf npm veröffentlicht/, fromGit: /das Repository, wie es gerade ist/ },
+  en: { section: "Unofficial, on GitHub", chip: "Unofficial", install: "Install", installed: "Installed", updated: "Updated", source: "Source", warn: /Unofficial: griffinmartin tagged it magpie-plugin on GitHub/, fromNPM: /installed from npm/, fromGit: /installed from the repository as it stands/ },
+  zh: { section: "非官方插件 · GitHub", chip: "非官方", install: "安装", installed: "已安装", updated: "更新于", source: "源码", warn: /非官方插件：griffinmartin 在 GitHub 上给它打了 magpie-plugin 标签/, fromNPM: /从这个仓库发布到 npm/, fromGit: /仓库当前的代码/ },
+  "zh-TW": { section: "非官方外掛 · GitHub", chip: "非官方", install: "安裝", installed: "已安裝", updated: "更新於", source: "原始碼", warn: /非官方外掛：griffinmartin 在 GitHub 上給它打了 magpie-plugin 標籤/, fromNPM: /從這個倉庫釋出到 npm/, fromGit: /倉庫目前的程式碼/ },
+  ja: { section: "非公式 · GitHub", chip: "非公式", install: "インストール", installed: "インストール済み", updated: "更新日", source: "ソース", warn: /非公式：griffinmartin が GitHub で magpie-plugin タグを付けた/, fromNPM: /npm に公開したもの/, fromGit: /リポジトリの現在のコード/ },
+  de: { section: "Inoffiziell, auf GitHub", chip: "Inoffiziell", install: "Installieren", installed: "Installiert", updated: "Aktualisiert", source: "Quelle", warn: /Inoffiziell: griffinmartin hat es auf GitHub mit magpie-plugin getaggt/, fromNPM: /auf npm veröffentlicht/, fromGit: /das Repository, wie es gerade ist/ },
 };
 
 const shot = async (loc, name) => {
@@ -239,6 +248,32 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
           assert.deepEqual(await found.locator(".pm-name b").allInnerTexts(), ["opencode-quota"]);
           await view.locator(".pm-find input").fill("nothing-like-it");
           await page.waitForFunction(() => !document.querySelector("#view-plugins .pm-card"));
+
+          // Installed tab: opening an installed GitHub-tagged npm plugin keeps its
+          // GitHub, Homepage, Unofficial warning and Updated date, and an unlisted
+          // npm plugin keeps the Source/Homepage links from /api/plugins/npm
+          await page.locator(":is(.lib-tabs .opt, .nav-s):visible", { hasText: w.installed }).click();
+          const instClaude = view.locator(".pm-row", { hasText: "opencode-claude-auth" });
+          await instClaude.waitFor();
+          await instClaude.locator(".who").click();
+          await dlg.locator(".pm-md", { hasText: "Uses your existing Claude Code credentials." }).waitFor();
+          assert.equal(await dlg.locator(".pm-links a", { hasText: "npm" }).getAttribute("href"), "https://www.npmjs.com/package/opencode-claude-auth");
+          assert.equal(await dlg.locator(".pm-links a", { hasText: "GitHub" }).getAttribute("href"), "https://github.com/griffinmartin/opencode-claude-auth");
+          assert.equal(await dlg.locator('.pm-links a[href="https://claude-auth.example.com/"]').count(), 1, "installed GitHub-tagged plugin keeps Homepage");
+          assert.match(await dlg.locator(".pm-note.warn").innerText(), w.warn);
+          assert.match(await upd.innerText(), /2026/, "installed GitHub-tagged plugin keeps pushed date");
+          await dlg.locator(".bar button.text").last().click();
+          await page.waitForFunction(() => document.querySelector("#modal").hidden);
+
+          const instUnlisted = view.locator(".pm-row", { hasText: "unlisted-npm-plugin" });
+          await instUnlisted.waitFor();
+          await instUnlisted.locator(".who").click();
+          await dlg.waitFor({ state: "visible" });
+          assert.equal(await dlg.locator(".pm-links a", { hasText: "npm" }).getAttribute("href"), "https://www.npmjs.com/package/unlisted-npm-plugin");
+          assert.equal(await dlg.locator(".pm-links a", { hasText: w.source }).getAttribute("href"), "https://github.com/alice/unlisted-npm-plugin");
+          assert.equal(await dlg.locator('.pm-links a[href="https://unlisted.example.com/"]').count(), 1, "unlisted npm plugin keeps Homepage");
+          await dlg.locator(".bar button.text").last().click();
+          await page.waitForFunction(() => document.querySelector("#modal").hidden);
 
           assert.equal(asked.filter(([k]) => k === "fetched").length, 0, "nothing fetched from outside: " + JSON.stringify(asked.filter(([k]) => k === "fetched")));
           assert.deepEqual(errors, []);

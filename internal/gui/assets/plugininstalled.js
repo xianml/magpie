@@ -33,7 +33,7 @@ window.pmInstalled = function ({ es, st, everything, entryOf, kindOf, srcOf, nam
   }
   const counts = kinds.length > 1 ? ["", ...kinds].map((k) => base.filter((x) => !k || x.kind === k).length) : [];
   return {
-    shown, none,
+    shown, none, card,
     sig: JSON.stringify([kinds, counts, st.kind, srcs, st.src]),
     makeStrip: () => kinds.length > 1 ? kindStrip(kinds, (k) => base.filter((x) => !k || x.kind === k).length, st.kind, (k) => { st.kind = k; drawBody(); }) : null,
     makePop: () => srcs.length > 1 ? originButton(st.src, null, (v) => { st.src = v; drawBody(); }) : null,
@@ -83,8 +83,8 @@ window.pmDrawInstalled = function (ctx) {
     const rows = [...f.shown].sort(byName(sortOf("plugins"), shownName));
     const on = rows.filter((e) => !e.off), off = rows.filter((e) => e.off);
     const apart = on.length > 0 && off.length > 0;
-    list.replaceChildren(...(apart ? on : rows).map(installedRow));
-    offList.replaceChildren(...(apart ? off : []).map(installedRow));
+    list.replaceChildren(...(apart ? on : rows).map((e) => installedRow(e, f.card.get(e))));
+    offList.replaceChildren(...(apart ? off : []).map((e) => installedRow(e, f.card.get(e))));
     head.say(apart ? off.length : 0);
   };
   instFill = fill;

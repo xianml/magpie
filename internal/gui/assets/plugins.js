@@ -1371,9 +1371,8 @@
   const askRemove = async (e, n, why) => { if (await confirmRemoval(n, why)) removeIt(e, n); };
   window.pmRemove = { askName, busy, ask: askRemove };
 
-  function installedRow(e) {
+  function installedRow(e, l) {
     const pkg = name(e.spec);
-    const l = (listings || []).find((x) => x.package === pkg);
     const r = el("div", "row pm-row" + (e.off ? " off" : ""));
     r.dataset.spec = e.spec;
     const who = el("div", "who");
@@ -1574,7 +1573,7 @@
     rm.onclick = () => askRemove(e, askName(e), moved.length ? t("{names} stops working until the plugin is installed again. Its accounts are kept.", { names }) : rm.title);
     val.append(onoff, rm);
     r.append(val);
-    r.onclick = (ev) => { if (!ev.target.closest("button, .pm-opts, .pm-chgs")) detail(l || (isGit(e.spec) ? { package: e.spec, name: shownName(e), icon: e.icon, npm: { version: e.version, repository: gitWeb(e.spec) } } : { package: pkg, name: shownName(e), icon: e.icon, npm: { version: e.latest } })); };
+    r.onclick = (ev) => { if (!ev.target.closest("button, .pm-opts, .pm-chgs")) detail(l || (isGit(e.spec) ? { package: e.spec, name: shownName(e), icon: e.icon, npm: { version: e.version, repository: gitWeb(e.spec) } } : { package: pkg, name: shownName(e), icon: e.icon, npm: npm[pkg] || { version: e.latest } })); };
     // the plugin check's tag when its package has warnings
     chk((c) => c.rowTag(e.spec, mine, nm, r));
     return r;
